@@ -27,5 +27,11 @@ pipeline {
             }
         }
     }
-}
 
+    post {
+        always {
+            cleanWs()
+        }
+    }
+}
+ 
