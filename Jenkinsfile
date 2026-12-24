@@ -43,10 +43,14 @@ pipeline {
                             echo $! > app.pid
 
                             for i in $(seq 1 30); do
-                                if curl -fsS http://localhost:8080/api/health; then
+                                RESPONSE=$(curl -fsS http://localhost:8080/api/health 2>/dev/null || true)
+
+                                if [ "$RESPONSE" = "Airline Booking Application is UP" ]; then
+                                    echo "$RESPONSE"
                                     echo "Application health check PASSED"
                                     exit 0
                                 fi
+
                                 sleep 2
                             done
 
@@ -74,4 +78,3 @@ pipeline {
     }
 }
 
- 
