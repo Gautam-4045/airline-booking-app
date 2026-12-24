@@ -26,6 +26,45 @@ pipeline {
                                  fingerprint: true
             }
         }
+
+        stage('Application Health Check') {
+            steps {
+                script {
+                    try {
+                        sh '''
+                            JAR=$(find target -maxdepth 1 -name "*.jar" ! -name "*.original" | head -n 1)
+
+                            if [ -z "$JAR" ]; then
+                                echo "ERROR: Application JAR not found"
+                                exit 1
+                            fi
+
+                            nohup java -jar "$JAR" > app.log 2>&1 &
+                            echo $! > app.pid
+
+                            for i in $(seq 1 30); do
+                                if curl -fsS http://localhost:8080/api/health; then
+                                    echo "Application health check PASSED"
+                                    exit 0
+                                fi
+                                sleep 2
+                            done
+
+                            echo "ERROR: Application health check FAILED"
+                            cat app.log
+                            exit 1
+                        '''
+                    } finally {
+                        sh '''
+                            if [ -f app.pid ]; then
+                                kill -15 "$(cat app.pid)" 2>/dev/null || true
+                                rm -f app.pid
+                            fi
+                        '''
+                    }
+                }
+            }
+        }
     }
 
     post {
@@ -34,4 +73,5 @@ pipeline {
         }
     }
 }
+
  
