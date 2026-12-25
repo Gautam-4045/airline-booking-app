@@ -61,12 +61,43 @@ pipeline {
                     } finally {
                         sh '''
                             if [ -f app.pid ]; then
-                                kill -15 "$(cat app.pid)" 2>/dev/null || true
+                                PID=$(cat app.pid)
+
+                                if kill -0 "$PID" 2>/dev/null; then
+                                    kill -15 "$PID" 2>/dev/null || true
+
+                                    for i in $(seq 1 15); do
+                                        if ! kill -0 "$PID" 2>/dev/null; then
+                                            break
+                                        fi
+                                        sleep 1
+                                    done
+
+                                    if kill -0 "$PID" 2>/dev/null; then
+                                        echo "ERROR: Temporary application did not stop."
+                                        exit 1
+                                    fi
+                                fi
+
                                 rm -f app.pid
                             fi
                         '''
                     }
                 }
+            }
+        }
+
+        stage('Deploy') {
+            steps {
+                sh '''
+                    echo "Preparing application for deployment..."
+
+                    cp target/airline-booking-app-0.0.1-SNAPSHOT.jar /opt/airline-deployment/new.jar
+
+                    echo "Starting deployment script..."
+
+                    /opt/airline-deployment/deploy.sh
+                '''
             }
         }
     }
